@@ -23,3 +23,13 @@
 
 - Edit projects and designs in `src/components/work/portfolio-data.ts`. Project order follows the `projects` array. Store artwork in `public/images/` and include its intrinsic dimensions and descriptive alt text for project previews.
 - Add or edit blog posts as Markdown files in `content/blog/`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for `bitofbeans/bitbeans.me`. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+This repository uses a single-context layout with a root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.

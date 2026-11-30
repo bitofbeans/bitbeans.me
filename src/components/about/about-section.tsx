@@ -2,7 +2,7 @@ export function AboutSection() {
   return (
     <div className="about-copy">
       <p>
-        Hey! I’m Benas. I made this website. I like making games, designs, and
+        Hey! I’m Benas. I like making games, designs, and
         music.
       </p>
       <h2>Contact</h2>
