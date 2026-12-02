@@ -4,6 +4,9 @@ export const BOOKMARKLET_HREF =
 export const ITCH_EMBED_URL =
   "https://itch.io/embed/4765787?bg_color=131a2b&fg_color=ffffff&link_color=995afa&border_color=3d4350";
 
+export const SOUNDCLOUD_MIX_URL =
+  "https://soundcloud.com/user-95597774/primaconca";
+
 export const SOUNDCLOUD_EMBED_URL =
   "https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/soundcloud%253Atracks%253A2358514967&color=%232bbc7d&auto_play=false&hide_related=false&show_comments=true&show_user=true&show_reposts=false&show_teaser=true";
 
@@ -22,7 +25,7 @@ export const art = [
 
 export type Project = {
   name: string;
-  description: string;
+  description?: string;
   href: string;
   action: string;
   image: string;
@@ -80,3 +83,15 @@ export const projects: readonly Project[] = [
     },
   },
 ];
+
+export const workNodes = [
+  ...projects.map((project) => ({
+    kind: "project" as const,
+    title: project.name,
+    project,
+  })),
+  { kind: "designs", title: "Designs" },
+  { kind: "music", title: "Music" },
+] as const;
+
+export type WorkNode = (typeof workNodes)[number];

@@ -20,6 +20,7 @@ import {
   springHandoff,
   travelDuration,
   travelEase,
+  type FlightAxis,
   type SceneGeometry,
 } from "~/lib/scene-geometry";
 import {
@@ -34,10 +35,14 @@ import {
   sectionTitle,
   type Section,
 } from "~/lib/sections";
+import { AboutSection } from "./about/about-section";
 import { AnimatedLogo } from "./animated-logo";
-import { BlogPanel } from "./blog/blog-panel";
+import { BlogFallback, BlogPanel } from "./blog/blog-panel";
 import { CircuitBackdrop } from "./circuit-backdrop";
-import { PortfolioPanel, SectionContent } from "./portfolio-panel";
+import { AboutPanel } from "./portfolio-panel";
+import { workNodes } from "./work/portfolio-data";
+import { WorkPanel } from "./work/work-panel";
+import { WorkFallback } from "./work/work-section";
 
 const enableHomeBackdropHighlights = false;
 
@@ -115,7 +120,9 @@ export function PortfolioScene({
       const logo = el.querySelector<HTMLDivElement>(".home-logo");
       const logoWidth = logo?.getBoundingClientRect().width;
       if (w && h && logoWidth) {
-        setGeometry(sceneGeometry(w, h, logoWidth, blogPostCount));
+        setGeometry(
+          sceneGeometry(w, h, logoWidth, blogPostCount, workNodes.length),
+        );
       }
     };
     measure();
@@ -153,17 +160,18 @@ export function PortfolioScene({
   }, [target, activePostSlug, blogPosts]);
 
   const measured = geometry !== null;
-  const flightAxis: "right" | "down" = section === "Blog" ? "down" : "right";
+  const flightAxis: FlightAxis =
+    section === "Blog" ? "down" : section === "Work" ? "up" : "right";
 
   useEffect(() => {
     if (!measured) return;
     setDocked(false);
     const end = target ? 1 : 0;
-    const isBlogFlight = flightAxis === "down";
-    const baseCameraDuration = isBlogFlight
+    const isVerticalFlight = flightAxis !== "right";
+    const baseCameraDuration = isVerticalFlight
       ? blogCameraDuration
       : cameraDuration;
-    const baseTravelDuration = isBlogFlight
+    const baseTravelDuration = isVerticalFlight
       ? blogTravelDuration
       : travelDuration;
 
@@ -289,7 +297,9 @@ export function PortfolioScene({
       -v *
       (flightAxis === "down"
         ? (geometry?.blogCameraX ?? 0)
-        : (geometry?.distance ?? 0)),
+        : flightAxis === "up"
+          ? (geometry?.workCameraX ?? 0)
+          : (geometry?.distance ?? 0)),
   );
   const cameraY = useTransform(
     camera,
@@ -297,7 +307,9 @@ export function PortfolioScene({
       -v *
       (flightAxis === "down"
         ? (geometry?.blogDistance ?? 0)
-        : (geometry?.cameraY ?? 0)),
+        : flightAxis === "up"
+          ? -(geometry?.workDistance ?? 0)
+          : (geometry?.cameraY ?? 0)),
   );
   const backdropSize = useMemo(
     () =>
@@ -334,8 +346,12 @@ export function PortfolioScene({
                 {initialPost.displayDate && <p>{initialPost.displayDate}</p>}
                 {initialPost.summary && <p>{initialPost.summary}</p>}
               </article>
+            ) : initialSection === "About" ? (
+              <AboutSection />
+            ) : initialSection === "Work" ? (
+              <WorkFallback />
             ) : (
-              <SectionContent section={initialSection} blogPosts={blogPosts} />
+              <BlogFallback posts={blogPosts} />
             )}
           </section>
         );
@@ -456,15 +472,21 @@ export function PortfolioScene({
               heading={heading}
               goBack={goBack}
             />
+          ) : section === "Work" ? (
+            <WorkPanel
+              geometry={geometry}
+              progress={progress}
+              entering={target === "Work"}
+              docked={docked && target === "Work"}
+              heading={heading}
+              goBack={goBack}
+            />
           ) : (
-            <PortfolioPanel
-              key={section}
-              section={section}
+            <AboutPanel
               geometry={geometry}
               docked={docked}
               heading={heading}
               goBack={goBack}
-              blogPosts={blogPosts}
             />
           ))}
       </motion.div>

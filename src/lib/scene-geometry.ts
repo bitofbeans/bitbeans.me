@@ -1,3 +1,5 @@
+export type FlightAxis = "right" | "down" | "up";
+
 export const artboardSize = 1000;
 export const logoScale = 0.962535;
 export const logoOffset = { x: 98.962642, y: 23.705111 } as const;
@@ -55,6 +57,11 @@ export function restingBottomWhiteTip(logoWidth: number) {
   };
 }
 
+function restingTopWhiteTip(logoWidth: number) {
+  const unit = logoWidth / artboardSize;
+  return unit * (logoOffset.y + upperStemY * logoScale);
+}
+
 export function traceMetrics(width: number, height: number, logoWidth: number) {
   const laneSpacing = Math.min(desktopLaneSpacing, width / 9, height / 6);
   const compactness = 1 - laneSpacing / desktopLaneSpacing;
@@ -80,7 +87,7 @@ export function traceMetrics(width: number, height: number, logoWidth: number) {
 
 export type TraceMetrics = ReturnType<typeof traceMetrics>;
 
-export type BlogBranchGeometry = {
+export type VerticalBranchGeometry = {
   index: number;
   side: 1 | -1;
   junctionY: number;
@@ -104,7 +111,7 @@ export function blogTreeLayout(
   const firstJunctionY = backTop + Math.max(wire * 2.7, 78);
 
   // Evenly spaced alternating 45° downward branches (right, left, right, left, ...).
-  const branches: BlogBranchGeometry[] = Array.from(
+  const branches: VerticalBranchGeometry[] = Array.from(
     { length: postCount },
     (_, index) => {
       const side: 1 | -1 = index % 2 === 0 ? 1 : -1;
@@ -151,11 +158,63 @@ export function blogTreeLayout(
 
 export type BlogTreeLayout = ReturnType<typeof blogTreeLayout>;
 
+export type CircuitTreeMetrics = Pick<
+  BlogTreeLayout,
+  "wire" | "innerWire" | "nodeR" | "centerX" | "branchRun"
+>;
+
+function workTreeLayout(w: number, h: number, wire: number, nodeCount: number) {
+  const innerWire = wire / 2;
+  const nodeR = (19 / 64) * wire;
+  const nodeOuterR = nodeR + wire / 2;
+  const centerX = w / 2;
+  const branchRun = Math.min(wire * 2.25, w * 0.09, 82);
+  const labelGap = nodeOuterR + 9;
+  const cardWidth = Math.min(340, centerX - branchRun - labelGap - 13);
+  // Two steps separate cards on the same side. Reserve a square preview,
+  // a wrapped title, and clear space between them.
+  const branchStep = Math.max(wire * 3.2, 120, cardWidth / 2 + 72);
+  const firstJunction = Math.max(wire * 2, 64, cardWidth / 2 + 32 - branchRun);
+  const lastNode = firstJunction + (nodeCount - 1) * branchStep + branchRun;
+  const canvasHeight = Math.max(h, lastNode + Math.max(116, cardWidth * 0.28 + 80));
+  const spineEndY = Math.min(canvasHeight - lastNode - 55, canvasHeight * 0.15);
+
+  const branches: VerticalBranchGeometry[] = Array.from(
+    { length: nodeCount },
+    (_, index) => {
+      const side = index % 2 === 0 ? 1 : -1;
+      const junctionY = canvasHeight - firstJunction - index * branchStep;
+      return {
+        index,
+        side,
+        junctionY,
+        nodeX: centerX + side * branchRun,
+        nodeY: junctionY - branchRun,
+      };
+    },
+  );
+
+  return {
+    wire,
+    innerWire,
+    nodeR,
+    nodeOuterR,
+    centerX,
+    branchRun,
+    labelGap,
+    cardWidth,
+    branches,
+    canvasHeight,
+    spineEndY,
+  };
+}
+
 export function sceneGeometry(
   w: number,
   h: number,
   logoWidth: number,
   blogPostCount: number,
+  workNodeCount: number,
 ) {
   const tip = restingWhiteTip(logoWidth);
   const tipX = (w - logoWidth) / 2 + tip.x;
@@ -182,6 +241,18 @@ export function sceneGeometry(
   );
   const blogDrop = blogDistance + blogFlightEndY - bottomTipY;
 
+  const workTree = workTreeLayout(w, h, wire, workNodeCount);
+  const workDistance = h * 1.65;
+  const workCameraX = blogCameraX;
+  const topTipY = (h - logoWidth) / 2 + restingTopWhiteTip(logoWidth);
+  // The opening view is anchored to the bottom of the canvas.
+  const workStart = workDistance + workTree.canvasHeight - h + topTipY;
+  const workFlightEndY = Math.max(
+    workTree.spineEndY,
+    workTree.canvasHeight - h - workTree.nodeOuterR * 2,
+  );
+  const workRise = workStart - workFlightEndY;
+
   return {
     w,
     h,
@@ -204,6 +275,11 @@ export function sceneGeometry(
     blogFlightEndY,
     blogDrop,
     blogTree,
+    workDistance,
+    workCameraX,
+    workStart,
+    workRise,
+    workTree,
   };
 }
 

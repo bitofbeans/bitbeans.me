@@ -113,36 +113,6 @@ body {
   outline: 2px dashed #ffbc42;
   outline-offset: 3px;
 }
-.work-switch {
-  display: flex;
-  gap: 1.1em;
-  margin-bottom: 1em;
-  border-bottom: 1px solid #21372c;
-}
-.work-switch button {
-  color: #a5b5ac;
-  padding: 0.2em 0 0.4em;
-  cursor: pointer;
-}
-.work-switch button[aria-pressed="true"] {
-  color: #ffbc42;
-  box-shadow: inset 0 -2px #ffbc42;
-}
-.project-feature {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  align-items: center;
-  gap: clamp(16px, 3vw, 48px);
-}
-.project-feature .pixel-action::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-.project-feature:hover .pixel-action {
-  text-decoration: underline;
-}
 .project-block + .project-block {
   margin-top: 1.5em;
   padding-top: 1em;
@@ -154,18 +124,10 @@ body {
   align-items: center;
   gap: 0.75em;
 }
-.project-feature img,
 .design-grid img {
   display: block;
   width: 100%;
   height: auto;
-}
-.pixel-action {
-  display: inline-block;
-  padding: 0.4em 0.8em;
-  color: #ffbc42;
-  border: 1px solid #8e713b;
-  cursor: pointer;
 }
 .subtle-action {
   display: inline-block;
@@ -190,57 +152,6 @@ body {
   display: block;
   width: 100%;
   border: 0;
-}
-.mix-row {
-  margin-top: 1.5em;
-  padding-top: 1em;
-  border-top: 1px solid #21372c;
-}
-.mix-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.6em;
-}
-.mix-links {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.85em;
-}
-.older-work {
-  margin-top: 1.75em;
-  padding-top: 1.1em;
-  border-top: 1px solid #21372c;
-}
-.older-work h2 {
-  margin-bottom: 0.65em;
-}
-.older-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1em;
-}
-.older-card {
-  border: 1px solid #21372c;
-  background: #060b09;
-  padding: 0.85em 1em;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.older-card p {
-  font-size: 0.9em;
-  color: #c5d1ca;
-  margin: 0.45em 0 0.85em;
-}
-.older-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65em;
-  font-size: 0.9em;
 }
 .design-grid {
   display: grid;
@@ -287,6 +198,9 @@ body {
   background: rgb(0 0 0 / 0.88);
   font-family: var(--font-pixelify-sans), monospace;
   color: #f0f3ed;
+}
+.design-lightbox-nested {
+  z-index: 61;
 }
 .design-lightbox-frame {
   width: min(960px, 100%);
@@ -385,6 +299,40 @@ body {
 }
 .about-copy h2 {
   margin-top: 1.2em;
+}
+
+.destination[aria-label="About"] .panel-content {
+  min-height: 100%;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  padding-block: clamp(16px, 3vw, 40px);
+  text-align: center;
+}
+.about-profile {
+  margin-inline: auto;
+  text-align: center;
+}
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.85em 1.3em;
+  margin-top: 0.75em;
+}
+.about-links a {
+  display: flex;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+  color: #ffbc42;
+  font-size: 0.85em;
+}
+.about-links svg,
+.work-node-icon {
+  width: 32px;
+  height: 32px;
 }
 
 /* Blog vertical circuit tree */
@@ -666,6 +614,68 @@ body {
   border-top: 1px solid #21372c;
 }
 
+/* Work's vertical circuit is anchored at the bottom during flight. */
+.work-destination:not(.powered) .work-canvas {
+  position: absolute;
+  bottom: 0;
+}
+.work-destination.powered .work-scroll {
+  background: #000;
+}
+.work-destination.powered .blog-tree-svg {
+  overflow: hidden;
+}
+.work-back {
+  bottom: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  background: #000;
+}
+.work-node-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.work-node-inline {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.blog-node-right .work-node-inline {
+  flex-direction: row-reverse;
+}
+.work-node .blog-node-title {
+  font-size: clamp(16px, 2.2vw, 26px);
+}
+.work-project-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.work-node-icon {
+  flex-shrink: 0;
+  color: #ffbc42;
+}
+.work-modal-shell {
+  width: min(1000px, 100%);
+}
+.work-modal-body > h2 {
+  margin-bottom: 0.6em;
+}
+.work-modal-body > h3 {
+  margin-top: 0;
+}
+.work-detail-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 60dvh;
+  margin: 0 auto 0.85em;
+}
+
 /* Custom circuit 404 page */
 .not-found-page {
   --logo-size: min(85vw, 80dvh, 36rem);
@@ -704,9 +714,7 @@ body {
 }
 
 @media (max-width: 650px) {
-  .project-feature,
-  .design-grid,
-  .older-grid {
+  .design-grid {
     grid-template-columns: 1fr;
   }
   .panel-content {

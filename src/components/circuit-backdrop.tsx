@@ -18,6 +18,7 @@ import {
 import {
   desktopLaneSpacing,
   traceMetrics,
+  type FlightAxis,
   type SceneGeometry,
 } from "~/lib/scene-geometry";
 import { shouldSkipIntro, type Section } from "~/lib/sections";
@@ -538,7 +539,7 @@ function CircuitTrace({
 }
 
 // Continue from the same entry coordinates the animated homepage traces use.
-// The only edges the camera can uncover are the right and bottom of the home board.
+// Extend the homepage edges uncovered by the camera.
 function FlightConnections({
   g,
   layout,
@@ -546,13 +547,18 @@ function FlightConnections({
 }: {
   g: SceneGeometry;
   layout: Layout;
-  axis: "right" | "down";
+  axis: FlightAxis;
 }) {
-  if (axis === "down") {
-    const verticalGap = g.blogDistance - g.h;
+  if (axis !== "right") {
+    const up = axis === "up";
+    const verticalGap = (up ? g.workDistance : g.blogDistance) - g.h;
+    const cameraX = up ? g.workCameraX : g.blogCameraX;
+    const entrySide = up ? "top" : "bottom";
+    const edgeY = up ? 0 : g.h;
+    const direction = up ? -1 : 1;
     const overscan = layout.strokeWidth * 3;
-    const farLeft = Math.min(0, g.blogCameraX) - overscan;
-    const farRight = g.w + Math.max(0, g.blogCameraX) + overscan;
+    const farLeft = Math.min(0, cameraX) - overscan;
+    const farRight = g.w + Math.max(0, cameraX) + overscan;
     const spineClearHalf = g.wire * 2.2 + layout.nodeOuterRadius;
     const spineX = g.bottomTipX;
 
@@ -565,29 +571,29 @@ function FlightConnections({
         fill="none"
         strokeLinejoin="round"
       >
-        {/* Continue bottom and right homepage edge traces cleanly out of the vertical corridor. */}
+        {/* Continue homepage traces along the vertical corridor. */}
         {layout.traces.map(({ side, index, border, key }) => {
-          if (side !== "bottom" && side !== "right") return null;
+          if (side !== entrySide && side !== "right") return null;
           const { x, y } = border;
           if (side === "right") {
             const path = `M${x - 1} ${y}H${farRight}`;
             return <StaticTrace key={key} d={path} metrics={layout} />;
           }
-          // Bottom traces route outward to the left or right edge, keeping the center white wire clear.
+          // Route outward to either side of the white stem.
           const goRight = x >= spineX;
           const lane = (index * 5) % 11;
-          const turnY = g.h + verticalGap * (0.12 + lane * 0.068);
+          const turnY = edgeY + direction * verticalGap * (0.12 + lane * 0.068);
           const edgeX = goRight ? farRight : farLeft;
           const nearSpine = Math.abs(x - spineX) < spineClearHalf;
           if (nearSpine) {
-            const jogY = g.h + layout.strokeWidth * (1.4 + (index % 3) * 1.4);
+            const jogY = edgeY + direction * layout.strokeWidth * (1.4 + (index % 3) * 1.4);
             const outX = goRight
               ? spineX + spineClearHalf + g.w * (0.06 + (index % 3) * 0.05)
               : spineX - spineClearHalf - g.w * (0.06 + (index % 3) * 0.05);
-            const path = `M${x} ${y - 1}V${jogY}H${outX}V${turnY}H${edgeX}`;
+            const path = `M${x} ${y - direction}V${jogY}H${outX}V${turnY}H${edgeX}`;
             return <StaticTrace key={key} d={path} metrics={layout} />;
           }
-          const path = `M${x} ${y - 1}V${turnY}H${edgeX}`;
+          const path = `M${x} ${y - direction}V${turnY}H${edgeX}`;
           return <StaticTrace key={key} d={path} metrics={layout} />;
         })}
         {/* Side-entering blue traces framing the vertical flight gap with longer vertical runs. */}
@@ -605,7 +611,7 @@ function FlightConnections({
         ).map(([side, startFrac, reachFrac, endFrac], i) => {
           const isRight = side === 1;
           const startX = isRight ? farRight : farLeft;
-          const startY = g.h + verticalGap * startFrac;
+          const startY = edgeY + direction * verticalGap * startFrac;
           const maxReach = Math.max(
             layout.nodeOuterRadius * 3,
             (isRight ? farRight - spineX : spineX - farLeft) -
@@ -614,7 +620,7 @@ function FlightConnections({
           );
           const dx = Math.min(g.w * reachFrac, maxReach);
           const endX = isRight ? farRight - dx : farLeft + dx;
-          const endY = g.h + verticalGap * endFrac;
+          const endY = edgeY + direction * verticalGap * endFrac;
           const d = `M${startX} ${startY}H${endX}V${endY}`;
           return (
             <StaticTrace
@@ -695,7 +701,7 @@ export function CircuitBackdrop({
 }: {
   size: Size | null;
   flight: SceneGeometry | null;
-  flightAxis?: "right" | "down";
+  flightAxis?: FlightAxis;
   hoveredSection?: Section | null;
   interactive?: boolean;
 }) {

@@ -7,10 +7,12 @@ import { art } from "./portfolio-data";
 
 export function DesignLightbox({
   index,
+  nested,
   onClose,
   onChange,
 }: {
   index: number;
+  nested?: boolean;
   onClose: () => void;
   onChange: (next: number) => void;
 }) {
@@ -25,6 +27,7 @@ export function DesignLightbox({
   return (
     <ModalDialog
       label={name}
+      nested={nested}
       counter={`${index + 1} / ${total}`}
       closeLabel="Close viewer"
       onClose={onClose}

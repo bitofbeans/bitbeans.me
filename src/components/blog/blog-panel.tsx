@@ -1,15 +1,13 @@
 "use client";
 
 import {
-  animate,
   motion,
-  useMotionTemplate,
-  useMotionValue,
   useReducedMotionConfig,
   useTransform,
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
+import { CircuitBranch, useBranchExtension } from "~/components/circuit-branch";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   BackLabel,
@@ -18,160 +16,16 @@ import {
 } from "~/components/segment-labels";
 import { StaticTrace } from "~/components/static-trace";
 import type { BlogPost } from "~/lib/blog-types";
-import type { BlogBranchGeometry, SceneGeometry } from "~/lib/scene-geometry";
+import type { VerticalBranchGeometry, SceneGeometry } from "~/lib/scene-geometry";
 import { blogPostPath, type Section } from "~/lib/sections";
 import { BlogPostModal } from "./blog-post-modal";
-
-const spewSpring = {
-  type: "spring",
-  stiffness: 250,
-  damping: 17,
-  mass: 0.8,
-} as const;
-
-function useBranchSpew({
-  junctionY,
-  branchRun,
-  geometry: g,
-  progress,
-  target,
-  docked,
-  reduceMotion,
-}: {
-  junctionY: number;
-  branchRun: number;
-  geometry: SceneGeometry;
-  progress: MotionValue<number>;
-  target: Section | null;
-  docked: boolean;
-  reduceMotion: boolean;
-}) {
-  const rawExtend = useMotionValue(docked || reduceMotion ? 1 : 0);
-  const stateRef = useRef<"in" | "out">(docked || reduceMotion ? "out" : "in");
-
-  useEffect(() => {
-    if (reduceMotion) {
-      stateRef.current = target === "Blog" || docked ? "out" : "in";
-      rawExtend.jump(stateRef.current === "out" ? 1 : 0);
-      return;
-    }
-
-    const sync = (p: number) => {
-      const tipLocalY = g.bottomTipY + p * g.blogDrop - g.blogDistance;
-      if (target === "Blog") {
-        // Spew out the instant the descending white node passes this junction,
-        // or once docked for posts further down the scroll canvas.
-        if (stateRef.current !== "out" && (docked || tipLocalY >= junctionY)) {
-          stateRef.current = "out";
-          void animate(rawExtend, 1, spewSpring);
-        }
-      } else if (stateRef.current !== "in" && tipLocalY <= junctionY) {
-        stateRef.current = "in";
-        rawExtend.jump(0);
-      }
-    };
-
-    sync(progress.get());
-    const unsub = progress.on("change", sync);
-    return () => {
-      unsub();
-    };
-  }, [
-    rawExtend,
-    junctionY,
-    g.bottomTipY,
-    g.blogDrop,
-    g.blogDistance,
-    progress,
-    target,
-    docked,
-    reduceMotion,
-  ]);
-
-  useEffect(() => () => rawExtend.stop(), [rawExtend]);
-
-  // During upward return flight, cap extension directly against the rising spine tip
-  // so every branch pulls cleanly back into the spine and can never float detached.
-  const extend = useTransform(() => {
-    const raw = rawExtend.get();
-    const p = progress.get();
-    if (docked || target === "Blog") return raw;
-    const tipLocalY = g.bottomTipY + p * g.blogDrop - g.blogDistance;
-    const ceiling = Math.max(
-      0,
-      Math.min(1, (tipLocalY - junctionY) / (branchRun * 1.15)),
-    );
-    return Math.min(raw, ceiling);
-  });
-
-  return extend;
-}
-
-function BlogBranchPass({
-  branch,
-  geometry: g,
-  progress,
-  target,
-  docked,
-  hot,
-  inner = false,
-  reduceMotion,
-}: {
-  branch: BlogBranchGeometry;
-  geometry: SceneGeometry;
-  progress: MotionValue<number>;
-  target: Section | null;
-  docked: boolean;
-  hot: boolean;
-  inner?: boolean;
-  reduceMotion: boolean;
-}) {
-  const { wire, innerWire, nodeR, centerX, branchRun } = g.blogTree;
-  const { side, junctionY } = branch;
-  const extend = useBranchSpew({
-    junctionY,
-    branchRun,
-    geometry: g,
-    progress,
-    target,
-    docked,
-    reduceMotion,
-  });
-
-  const curX = useTransform(extend, (v) => centerX + side * branchRun * v);
-  const curY = useTransform(extend, (v) => junctionY + branchRun * v);
-  const curR = useTransform(extend, [0, 0.3], [0, nodeR]);
-  const branchPath = useMotionTemplate`M${centerX},${junctionY} L${curX},${curY}`;
-  const visibility = useTransform(extend, (v) => (v > 0.01 ? 1 : 0));
-  const stroke = inner ? "black" : hot ? "#ffbc42" : "white";
-  const strokeWidth = inner ? innerWire : wire;
-
-  return (
-    <motion.g style={{ opacity: visibility }}>
-      <motion.path
-        d={branchPath}
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-      />
-      <motion.circle
-        cx={curX}
-        cy={curY}
-        r={curR}
-        fill="black"
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-      />
-    </motion.g>
-  );
-}
 
 function BlogBranchButton({
   post,
   branch,
   geometry: g,
-  progress,
-  target,
+  tipDistance,
+  entering,
   docked,
   reduceMotion,
   buttonRef,
@@ -179,10 +33,10 @@ function BlogBranchButton({
   onSelect,
 }: {
   post: BlogPost;
-  branch: BlogBranchGeometry;
+  branch: VerticalBranchGeometry;
   geometry: SceneGeometry;
-  progress: MotionValue<number>;
-  target: Section | null;
+  tipDistance: MotionValue<number>;
+  entering: boolean;
   docked: boolean;
   reduceMotion: boolean;
   buttonRef: (el: HTMLButtonElement | null) => void;
@@ -195,12 +49,11 @@ function BlogBranchButton({
   const hitSize = Math.max(44, nodeOuterR * 2.2);
   const anchorOffset = branchRun - hitSize / 2;
 
-  const extend = useBranchSpew({
+  const extend = useBranchExtension({
     junctionY,
     branchRun,
-    geometry: g,
-    progress,
-    target,
+    tipDistance,
+    entering,
     docked,
     reduceMotion,
   });
@@ -218,13 +71,13 @@ function BlogBranchButton({
     const sync = (v: number) => {
       if (v >= 0.45) {
         setDateRevealed(true);
-      } else if (v <= 0.01 && target !== "Blog") {
+      } else if (v <= 0.01 && !entering) {
         setDateRevealed(false);
       }
     };
     sync(extend.get());
     return extend.on("change", sync);
-  }, [extend, target, reduceMotion]);
+  }, [extend, entering, reduceMotion]);
 
   return (
     <button
@@ -595,9 +448,11 @@ export function BlogPanel({
 
   // Keep the inner black channel of the central spine synced to the live descending
   // white node during flight so every branch junction stays seamlessly hollow.
-  const liveBlackSpineY = useTransform(progress, (p) => {
+  const tipDistance = useTransform(
+    () => g.bottomTipY + progress.get() * g.blogDrop - g.blogDistance,
+  );
+  const liveBlackSpineY = useTransform(tipDistance, (tipLocalY) => {
     if (docked) return spineEndY;
-    const tipLocalY = g.bottomTipY + p * g.blogDrop - g.blogDistance;
     return Math.max(-wire, Math.min(spineEndY, tipLocalY));
   });
 
@@ -647,12 +502,12 @@ export function BlogPanel({
 
             {/* Pass 1: Outer spewing branches underneath the white outer spine & terminal circle node */}
             {branches.map((branch) => (
-              <BlogBranchPass
+              <CircuitBranch
                 key={`outer-${posts[branch.index]?.slug ?? branch.index}`}
                 branch={branch}
-                geometry={g}
-                progress={progress}
-                target={target}
+                tree={g.blogTree}
+                tipDistance={tipDistance}
+                entering={target === "Blog"}
                 docked={docked}
                 hot={hoveredIndex === branch.index}
                 reduceMotion={reduceMotion}
@@ -710,12 +565,12 @@ export function BlogPanel({
             </g>
 
             {branches.map((branch) => (
-              <BlogBranchPass
+              <CircuitBranch
                 key={`inner-${posts[branch.index]?.slug ?? branch.index}`}
                 branch={branch}
-                geometry={g}
-                progress={progress}
-                target={target}
+                tree={g.blogTree}
+                tipDistance={tipDistance}
+                entering={target === "Blog"}
                 docked={docked}
                 hot={hoveredIndex === branch.index}
                 inner
@@ -748,8 +603,8 @@ export function BlogPanel({
                 post={post}
                 branch={branch}
                 geometry={g}
-                progress={progress}
-                target={target}
+                tipDistance={tipDistance}
+                entering={target === "Blog"}
                 docked={docked}
                 reduceMotion={reduceMotion}
                 buttonRef={(el) => {

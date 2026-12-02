@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 export function ModalDialog({
   label,
+  nested = false,
   counter,
   closeLabel = "Close dialog",
   frameClassName,
@@ -15,6 +16,7 @@ export function ModalDialog({
   children,
 }: {
   label: string;
+  nested?: boolean;
   counter?: ReactNode;
   closeLabel?: string;
   frameClassName?: string;
@@ -35,13 +37,14 @@ export function ModalDialog({
   // Focus the close button once on mount and mark background <main> inert.
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
+    if (nested) return;
     const main = document.querySelector("main");
     const prevInert = main?.inert ?? false;
     if (main) main.inert = true;
     return () => {
       if (main) main.inert = prevInert;
     };
-  }, []);
+  }, [nested]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -90,7 +93,7 @@ export function ModalDialog({
 
   return createPortal(
     <div
-      className="design-lightbox"
+      className={"design-lightbox" + (nested ? " design-lightbox-nested" : "")}
       role="dialog"
       aria-modal="true"
       aria-label={label}

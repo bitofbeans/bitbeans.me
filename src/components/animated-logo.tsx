@@ -30,6 +30,7 @@ import {
   travelEase,
   upperLeftY,
   upperStemY,
+  type FlightAxis,
   type SceneGeometry,
 } from "~/lib/scene-geometry";
 import { shouldSkipIntro } from "~/lib/sections";
@@ -101,7 +102,7 @@ export function AnimatedLogo({
   onLabelsReady,
 }: {
   progress: MotionValue<number>;
-  flightAxis?: "right" | "down";
+  flightAxis?: FlightAxis;
   geometry: SceneGeometry | null;
   onNavigate: (section: Section, link: HTMLOrSVGElement) => void;
   onHoverSection?: (section: Section | null) => void;
@@ -122,7 +123,7 @@ export function AnimatedLogo({
   const middleLeft = useMotionValue(initialExtension);
   const reduceMotion = useReducedMotionConfig();
 
-  // Extend either the crossbar to the right (Work/About) or the bottom stem downward (Blog).
+  // About extends the crossbar. Work and Blog extend opposite ends of the stem.
   const scale = geometry?.scale ?? 1;
   const straightLength =
     flightAxis === "right" ? (geometry?.straight ?? 0) / scale : 0;
@@ -132,6 +133,8 @@ export function AnimatedLogo({
     flightAxis === "right" ? (geometry?.loopWidth ?? 0) / scale : 0;
   const blogDropLength =
     flightAxis === "down" ? (geometry?.blogDrop ?? 0) / scale : 0;
+  const workRiseLength =
+    flightAxis === "up" ? (geometry?.workRise ?? 0) / scale : 0;
   const traveled = useTransform(
     progress,
     (value) => value * (straightLength + dropLength + foldLength),
@@ -155,7 +158,9 @@ export function AnimatedLogo({
   );
   const tips = {
     upperLeftX: useTransform(upperLeft, (distance) => leftX - distance),
-    upperRightY: useTransform(upperRight, (distance) => upperStemY - distance),
+    upperRightY: useTransform(
+      () => upperStemY - upperRight.get() - progress.get() * workRiseLength,
+    ),
     farRightX: tipX,
     farRightY: tipY,
     crossbar,
@@ -250,11 +255,12 @@ export function AnimatedLogo({
       ? artboardSize +
         Math.ceil((geometry.straight * logoScale) / geometry.scale)
       : artboardSize;
+  const flightTop = Math.ceil(workRiseLength * logoScale);
   const flightHeight =
     geometry && flightAxis === "down"
       ? artboardSize +
         Math.ceil((geometry.blogDrop * logoScale) / geometry.scale)
-      : artboardSize;
+      : artboardSize + flightTop;
 
   return (
     <div
@@ -264,9 +270,10 @@ export function AnimatedLogo({
       <svg
         role="navigation"
         aria-label="BitBeans logo with Work, About, and Blog"
-        viewBox={`0 0 ${flightWidth} ${flightHeight}`}
-        className="absolute top-0 left-0 max-h-none max-w-none overflow-visible"
+        viewBox={`0 ${-flightTop} ${flightWidth} ${flightHeight}`}
+        className="absolute left-0 max-h-none max-w-none overflow-visible"
         style={{
+          top: `${(-100 * flightTop) / artboardSize}%`,
           width: `${(100 * flightWidth) / artboardSize}%`,
           height: `${(100 * flightHeight) / artboardSize}%`,
         }}
